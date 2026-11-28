@@ -1,4 +1,5 @@
 import { IDENTIDAD_VACIA } from './identidad';
+import { crearLicenciaInicial, TRIAL_STORAGE_KEY } from './licencia';
 import { sanitizarEstadoKiosco, type EstadoKiosco } from './respaldo';
 import type { Producto } from './productos';
 
@@ -16,6 +17,7 @@ export const PRODUCTOS_EJEMPLO_INICIALES: Producto[] = [
 export function crearEstadoInicial(conEjemplos = true): EstadoKiosco {
   return {
     identidad: { ...IDENTIDAD_VACIA },
+    licencia: crearLicenciaInicial(),
     productos: conEjemplos ? PRODUCTOS_EJEMPLO_INICIALES.map((p) => ({ ...p })) : [],
     ventas: [],
     gastos: [],
@@ -28,8 +30,17 @@ export function crearEstadoInicial(conEjemplos = true): EstadoKiosco {
 export function leerEstadoLocal(): EstadoKiosco {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return crearEstadoInicial(true);
-    return sanitizarEstadoKiosco(JSON.parse(raw) as unknown);
+    const fechaTrialGuardada = localStorage.getItem(TRIAL_STORAGE_KEY);
+    const estado = raw ? sanitizarEstadoKiosco(JSON.parse(raw) as unknown) : crearEstadoInicial(true);
+
+    if (fechaTrialGuardada && /^\d{4}-\d{2}-\d{2}$/.test(fechaTrialGuardada)) {
+      if (fechaTrialGuardada < estado.licencia.inicioPruebaISO) {
+        estado.licencia = { ...estado.licencia, inicioPruebaISO: fechaTrialGuardada };
+      }
+    } else {
+      localStorage.setItem(TRIAL_STORAGE_KEY, estado.licencia.inicioPruebaISO);
+    }
+    return estado;
   } catch {
     return crearEstadoInicial(true);
   }
@@ -38,6 +49,9 @@ export function leerEstadoLocal(): EstadoKiosco {
 export function guardarEstadoLocal(estado: EstadoKiosco): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+    if (!localStorage.getItem(TRIAL_STORAGE_KEY)) {
+      localStorage.setItem(TRIAL_STORAGE_KEY, estado.licencia.inicioPruebaISO);
+    }
     return true;
   } catch {
     return false;

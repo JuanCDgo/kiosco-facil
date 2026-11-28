@@ -1,12 +1,14 @@
 import { obtenerHoyArgentinaISO, parseMoneyAr, redondearCentavos } from './dinero';
 import { sanitizarCatalogoCodigos, type CatalogoCodigos } from './catalogoCodigos';
 import { sanitizarIdentidad, type IdentidadComercio } from './identidad';
+import { sanitizarLicencia, type LicenciaEstado } from './licencia';
 import type { Producto } from './productos';
 import type { ItemVenta, MetodoPago, Venta } from './ventas';
 import type { AperturaCaja, CierreCaja, GastoCaja } from './caja';
 
 export interface EstadoKiosco {
   identidad: IdentidadComercio;
+  licencia: LicenciaEstado;
   productos: Producto[];
   ventas: Venta[];
   gastos: GastoCaja[];
@@ -38,6 +40,7 @@ export function serializarRespaldo(
     exportadoEn,
     estado: {
       identidad: sanitizarIdentidad(estado.identidad),
+      licencia: sanitizarLicencia(estado.licencia, exportadoEn),
       productos: [...estado.productos],
       ventas: [...estado.ventas],
       gastos: [...estado.gastos],
@@ -213,6 +216,7 @@ export function sanitizarEstadoKiosco(raw: unknown): EstadoKiosco {
   if (typeof raw !== 'object' || raw === null) {
     return {
       identidad: sanitizarIdentidad(null),
+      licencia: sanitizarLicencia(null),
       productos: [],
       ventas: [],
       gastos: [],
@@ -224,6 +228,7 @@ export function sanitizarEstadoKiosco(raw: unknown): EstadoKiosco {
   const obj = raw as Record<string, unknown>;
   return {
     identidad: sanitizarIdentidad(obj.identidad),
+    licencia: sanitizarLicencia(obj.licencia),
     productos: sanitizarProductos(obj.productos),
     ventas: sanitizarVentas(obj.ventas),
     gastos: sanitizarGastos(obj.gastos),

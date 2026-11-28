@@ -24,7 +24,9 @@ import {
   guardarAperturaCaja,
   registrarGastoCaja,
 } from './domain/caja';
+import { activarLicenciaConCodigo, evaluarAccesoLicencia } from './domain/licencia';
 import { BottomNav, type TabActiva } from './components/BottomNav';
+import { LicenciaVencidaView } from './components/LicenciaVencidaView';
 import { CobrarView } from './views/CobrarView';
 import { ProductosView } from './views/ProductosView';
 import { CajaView } from './views/CajaView';
@@ -57,8 +59,26 @@ export function App(): React.JSX.Element {
   }, [estado.identidad.tema]);
 
   const unidadesCarrito = useMemo(() => calcularUnidadesCarrito(carrito), [carrito]);
+  const accesoLicencia = useMemo(
+    () => evaluarAccesoLicencia(estado.licencia, estado.identidad.nombre),
+    [estado.licencia, estado.identidad.nombre]
+  );
 
   const limpiarPrefill = useCallback(() => setPrefillProducto(''), []);
+
+  function handleActivarLicencia(
+    nombreNegocio: string,
+    codigo: string
+  ): { ok: true } | { ok: false; error: string } {
+    const res = activarLicenciaConCodigo(estado.licencia, nombreNegocio, codigo);
+    if (!res.ok) return res;
+    setEstado((prev) => ({
+      ...prev,
+      identidad: { ...prev.identidad, nombre: nombreNegocio.trim() || prev.identidad.nombre },
+      licencia: res.licencia,
+    }));
+    return { ok: true };
+  }
 
   function handleCambiarTema(tema: TemaApp): void {
     setEstado((prev) => ({
@@ -222,61 +242,87 @@ export function App(): React.JSX.Element {
       </header>
 
       <main className="kf-main">
-        {tabActiva === 'cobrar' ? (
-          <CobrarView
-            productos={estado.productos}
-            identidad={estado.identidad}
-            carrito={carrito}
-            setCarrito={setCarrito}
-            onConfirmarVenta={handleConfirmarVenta}
-            onIrACrearProducto={(codigoOTexto) => {
-              setPrefillProducto(codigoOTexto);
-              setTabActiva('productos');
-            }}
-          />
-        ) : null}
+        {accesoLicencia.estado === 'vencida' ? (
+          <LicenciaVencidaView estado={estado} onActivar={handleActivarLicencia} />
+        ) : (
+          <>
+            {accesoLicencia.estado === 'prueba' && accesoLicencia.mostrarAviso ? (
+              <div className="kf-toast warn" role="status">
+                <span>
+                  Prueba gratuita: te quedan {accesoLicencia.diasRestantes}{' '}
+                  {accesoLicencia.diasRestantes === 1 ? 'día' : 'días'}.
+                </span>
+                <button
+                  type="button"
+                  className="kf-toast-btn"
+                  onClick={() => setTabActiva('negocio')}
+                >
+                  Activar
+                </button>
+              </div>
+            ) : null}
 
-        {tabActiva === 'productos' ? (
-          <ProductosView
-            productos={estado.productos}
-            catalogoCodigos={estado.catalogoCodigos}
-            prefillTexto={prefillProducto}
-            onLimpiarPrefill={limpiarPrefill}
-            onGuardarProducto={handleGuardarProducto}
-            onEliminarProducto={handleEliminarProducto}
-          />
-        ) : null}
+            {tabActiva === 'cobrar' ? (
+              <CobrarView
+                productos={estado.productos}
+                identidad={estado.identidad}
+                carrito={carrito}
+                setCarrito={setCarrito}
+                onConfirmarVenta={handleConfirmarVenta}
+                onIrACrearProducto={(codigoOTexto) => {
+                  setPrefillProducto(codigoOTexto);
+                  setTabActiva('productos');
+                }}
+              />
+            ) : null}
 
-        {tabActiva === 'caja' ? (
-          <CajaView
-            nombreNegocio={estado.identidad.nombre}
-            ventas={estado.ventas}
-            gastos={estado.gastos}
-            aperturas={estado.aperturas}
-            cierres={estado.cierres}
-            onGuardarApertura={handleGuardarApertura}
-            onRegistrarGasto={handleRegistrarGasto}
-            onEliminarGasto={handleEliminarGasto}
-            onAnularVenta={handleAnularVenta}
-            onCerrarDia={handleCerrarDia}
-          />
-        ) : null}
+            {tabActiva === 'productos' ? (
+              <ProductosView
+                productos={estado.productos}
+                catalogoCodigos={estado.catalogoCodigos}
+                prefillTexto={prefillProducto}
+                onLimpiarPrefill={limpiarPrefill}
+                onGuardarProducto={handleGuardarProducto}
+                onEliminarProducto={handleEliminarProducto}
+              />
+            ) : null}
 
-        {tabActiva === 'negocio' ? (
-          <NegocioView
-            estado={estado}
-            onGuardarIdentidad={handleGuardarIdentidad}
-            onCambiarTema={handleCambiarTema}
-            onRestaurarRespaldo={handleRestaurarRespaldo}
-          />
-        ) : null}
+            {tabActiva === 'caja' ? (
+              <CajaView
+                nombreNegocio={estado.identidad.nombre}
+                ventas={estado.ventas}
+                gastos={estado.gastos}
+                aperturas={estado.aperturas}
+                cierres={estado.cierres}
+                onGuardarApertura={handleGuardarApertura}
+                onRegistrarGasto={handleRegistrarGasto}
+                onEliminarGasto={handleEliminarGasto}
+                onAnularVenta={handleAnularVenta}
+                onCerrarDia={handleCerrarDia}
+              />
+            ) : null}
+
+            {tabActiva === 'negocio' ? (
+              <NegocioView
+                estado={estado}
+                accesoLicencia={accesoLicencia}
+                onGuardarIdentidad={handleGuardarIdentidad}
+                onCambiarTema={handleCambiarTema}
+                onActivarLicencia={handleActivarLicencia}
+                onRestaurarRespaldo={handleRestaurarRespaldo}
+              />
+            ) : null}
+          </>
+        )}
       </main>
 
-      <BottomNav
-        tabActiva={tabActiva}
-        onChange={setTabActiva}
-        unidadesCarrito={unidadesCarrito}
-      />
+      {accesoLicencia.estado !== 'vencida' ? (
+        <BottomNav
+          tabActiva={tabActiva}
+          onChange={setTabActiva}
+          unidadesCarrito={unidadesCarrito}
+        />
+      ) : null}
     </div>
   );
 }

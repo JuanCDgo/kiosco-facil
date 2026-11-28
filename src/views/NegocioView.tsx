@@ -4,18 +4,27 @@ import {
   Database,
   Download,
   Image as ImageIcon,
+  KeyRound,
   Moon,
+  Share2,
+  ShieldCheck,
   Store,
   Sun,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import { construirUrlWhatsapp } from '../domain/caja';
+import { formatearFechaCorta } from '../domain/dinero';
 import {
   comprimirLogoABase64,
   type IdentidadComercio,
   type TemaApp,
 } from '../domain/identidad';
+import {
+  generarMensajePedidoActivacion,
+  type EstadoAccesoLicencia,
+} from '../domain/licencia';
 import {
   nombreArchivoRespaldo,
   parsearRespaldo,
@@ -26,15 +35,22 @@ import {
 
 interface NegocioViewProps {
   estado: EstadoKiosco;
+  accesoLicencia: EstadoAccesoLicencia;
   onGuardarIdentidad: (identidad: IdentidadComercio) => void;
   onCambiarTema: (tema: TemaApp) => void;
+  onActivarLicencia: (
+    nombreNegocio: string,
+    codigo: string
+  ) => { ok: true } | { ok: false; error: string };
   onRestaurarRespaldo: (respaldo: RespaldoKioscoFacil) => void;
 }
 
 export function NegocioView({
   estado,
+  accesoLicencia,
   onGuardarIdentidad,
   onCambiarTema,
+  onActivarLicencia,
   onRestaurarRespaldo,
 }: NegocioViewProps): React.JSX.Element {
   const { identidad } = estado;
@@ -43,6 +59,8 @@ export function NegocioView({
   const [logoBase64, setLogoBase64] = useState(identidad.logoBase64);
   const [titularCuenta, setTitularCuenta] = useState(identidad.titularCuenta);
   const [aliasOCbu, setAliasOCbu] = useState(identidad.aliasOCbu);
+  const [codigoActivacion, setCodigoActivacion] = useState('');
+  const [errorLicencia, setErrorLicencia] = useState('');
 
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'warn'; texto: string } | null>(null);
   const [respaldoPendiente, setRespaldoPendiente] = useState<{
@@ -155,6 +173,23 @@ export function NegocioView({
     mostrarAviso('ok', 'Respaldo restaurado correctamente.');
   }
 
+  function handleActivar(e: React.FormEvent<HTMLFormElement>): void {
+    e.preventDefault();
+    const res = onActivarLicencia(nombre, codigoActivacion);
+    if (!res.ok) {
+      setErrorLicencia(res.error);
+      return;
+    }
+    setErrorLicencia('');
+    setCodigoActivacion('');
+    mostrarAviso('ok', 'Licencia activada. Gracias por usar KioscoFácil.');
+  }
+
+  function handlePedirCodigoWhatsapp(): void {
+    const msg = generarMensajePedidoActivacion(nombre);
+    window.open(construirUrlWhatsapp(msg), '_blank', 'noopener,noreferrer');
+  }
+
   return (
     <section className="kf-view" aria-label="Configuración del negocio y respaldo">
       {aviso ? (
@@ -162,6 +197,59 @@ export function NegocioView({
           <span>{aviso.texto}</span>
         </div>
       ) : null}
+
+      <div className="kf-card">
+        <h2 className="kf-section-title">
+          {accesoLicencia.estado === 'activa' ? <ShieldCheck size={17} /> : <KeyRound size={17} />}
+          <span>Licencia</span>
+        </h2>
+
+        {accesoLicencia.estado === 'activa' ? (
+          <div className="kf-toast ok" style={{ margin: 0 }}>
+            <span>
+              Licencia completa activa para {accesoLicencia.nombreLicencia} (desde{' '}
+              {formatearFechaCorta(accesoLicencia.activadaEnISO)}).
+            </span>
+          </div>
+        ) : (
+          <form className="kf-form" onSubmit={handleActivar}>
+            <p className="kf-muted" style={{ margin: 0 }}>
+              {accesoLicencia.estado === 'prueba'
+                ? `Prueba gratuita completa: te quedan ${accesoLicencia.diasRestantes} ${
+                    accesoLicencia.diasRestantes === 1 ? 'día' : 'días'
+                  }.`
+                : 'Período de prueba finalizado.'}
+            </p>
+            <div className="kf-code-row">
+              <input
+                type="text"
+                className="mono"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                placeholder="KF2-XXXX-XXXX-XXXX"
+                aria-label="Código de activación"
+                value={codigoActivacion}
+                onChange={(e) => {
+                  setErrorLicencia('');
+                  setCodigoActivacion(e.target.value.toUpperCase());
+                }}
+              />
+              <button type="submit" className="kf-btn kf-btn-pay">
+                Activar
+              </button>
+            </div>
+            {errorLicencia ? <p className="kf-alert-error">{errorLicencia}</p> : null}
+            <button
+              type="button"
+              className="kf-btn kf-btn-outline kf-btn-sm"
+              onClick={handlePedirCodigoWhatsapp}
+            >
+              <Share2 size={15} />
+              <span>Pedir código por WhatsApp</span>
+            </button>
+          </form>
+        )}
+      </div>
 
       <div className="kf-card">
         <div className="kf-field">
