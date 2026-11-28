@@ -493,7 +493,16 @@ select {
 }
 
 .kf-product-tile.no-stock {
+  background: var(--bg-surface-alt);
   border-style: dashed;
+  border-color: var(--border-subtle);
+  box-shadow: none;
+  opacity: 0.62;
+}
+
+.kf-product-tile.no-stock .kf-tile-name,
+.kf-product-tile.no-stock .kf-tile-price {
+  color: var(--text-muted);
 }
 
 .kf-tile-name {

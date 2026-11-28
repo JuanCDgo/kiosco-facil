@@ -204,6 +204,19 @@ export function filtrarProductos(productos: readonly Producto[], consulta: strin
   );
 }
 
+/**
+ * Ordena productos para la pantalla de Cobrar:
+ * disponibles primero (alfabético) y sin stock (<= 0) al fondo.
+ */
+export function ordenarProductosParaCobrar(productos: readonly Producto[]): Producto[] {
+  return [...productos].sort((a, b) => {
+    const aOut = a.stock !== null && a.stock <= 0 ? 1 : 0;
+    const bOut = b.stock !== null && b.stock <= 0 ? 1 : 0;
+    if (aOut !== bOut) return aOut - bOut;
+    return a.nombre.localeCompare(b.nombre, 'es-AR');
+  });
+}
+
 export function descontarStockPorItems(
   productos: readonly Producto[],
   items: readonly { productId: string | null; cantidad: number }[]

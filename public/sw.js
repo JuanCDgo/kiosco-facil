@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kiosco-facil-v2-cache-1';
+const CACHE_NAME = 'kiosco-facil-v2-cache-2';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

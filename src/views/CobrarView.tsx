@@ -19,6 +19,7 @@ import {
   buscarProductoPorCodigo,
   filtrarProductos,
   obtenerEstadoStock,
+  ordenarProductosParaCobrar,
   type Producto,
 } from '../domain/productos';
 import {
@@ -130,7 +131,10 @@ export function CobrarView({
     };
   }, [identidad.aliasOCbu]);
 
-  const filtrados = useMemo(() => filtrarProductos(productos, busqueda), [productos, busqueda]);
+  const filtrados = useMemo(
+    () => ordenarProductosParaCobrar(filtrarProductos(productos, busqueda)),
+    [productos, busqueda]
+  );
   const productosPorId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const totalCarrito = useMemo(() => calcularTotalCarrito(carrito), [carrito]);
   const unidadesCarrito = useMemo(() => calcularUnidadesCarrito(carrito), [carrito]);
@@ -360,7 +364,7 @@ export function CobrarView({
                       estadoStock === 'sin_stock' ? 'out' : estadoStock === 'bajo' ? 'low' : ''
                     }`}
                   >
-                    {prod.stock <= 0 ? 'Sin stock' : `Stock ${prod.stock}`}
+                    {prod.stock <= 0 ? 'No disponible' : `Stock ${prod.stock}`}
                   </span>
                 ) : null}
               </div>

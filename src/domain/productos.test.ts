@@ -4,6 +4,7 @@ import {
   descontarStockPorItems,
   guardarProductoEnLista,
   obtenerEstadoStock,
+  ordenarProductosParaCobrar,
   reintegrarStockPorItems,
   validarProductoInput,
   type Producto,
@@ -79,5 +80,15 @@ describe('productos y stock', () => {
     ]);
     expect(trasAnular.find((p) => p.id === 'p1')?.stock).toBe(10);
     expect(trasAnular.find((p) => p.id === 'p2')?.stock).toBeNull();
+  });
+
+  it('ordena los productos sin stock al fondo para la pantalla de Cobrar', () => {
+    const lista: Producto[] = [
+      { id: 'a', nombre: 'Agua', codigo: '', precioVenta: 1000, precioCosto: null, stock: 0, activo: true },
+      { id: 'b', nombre: 'Yerba', codigo: '', precioVenta: 2000, precioCosto: null, stock: 5, activo: true },
+      { id: 'c', nombre: 'Pan', codigo: '', precioVenta: 1500, precioCosto: null, stock: null, activo: true },
+    ];
+    const ordenados = ordenarProductosParaCobrar(lista);
+    expect(ordenados.map((p) => p.id)).toEqual(['c', 'b', 'a']);
   });
 });
