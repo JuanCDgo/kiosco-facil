@@ -1,0 +1,19 @@
+{
+  "name": "KioscoFácil",
+  "short_name": "KioscoFácil",
+  "description": "Caja, stock y cobro rápido offline para kioscos y comercios chicos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E6ECF0",
+  "theme_color": "#0F4C5C",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
