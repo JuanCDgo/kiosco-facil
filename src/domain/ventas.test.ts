@@ -8,7 +8,7 @@ import {
   calcularTotalCarrito,
   calcularVuelto,
   confirmarVenta,
-  detectarAlertasStockNegativo,
+  quitarItemCarrito,
 } from './ventas';
 import type { Producto } from './productos';
 
@@ -22,24 +22,45 @@ const PRODS: Producto[] = [
     stock: 2,
     activo: true,
   },
+  {
+    id: 'p2',
+    nombre: 'Chicles Menta',
+    codigo: '',
+    precioVenta: 900,
+    precioCosto: 500,
+    stock: 0,
+    activo: true,
+  },
 ];
 
 describe('ventas, carrito y cobro', () => {
-  it('gestiona carrito, monto libre y alertas de stock negativo sin bloquear', () => {
-    let carrito = agregarProductoAlCarrito([], PRODS[0]);
-    carrito = agregarProductoAlCarrito(carrito, PRODS[0]);
-    carrito = actualizarCantidadCarrito(carrito, 'p1', 1); // 3 unidades (> stock 2)
-    expect(calcularTotalCarrito(carrito)).toBe(4500);
+  it('bloquea agregar productos sin stock o por encima del stock disponible', () => {
+    const sinStock = agregarProductoAlCarrito([], PRODS[1]);
+    expect(sinStock.ok).toBe(false);
 
-    const alertas = detectarAlertasStockNegativo(carrito, PRODS);
-    expect(alertas).toHaveLength(1);
-    expect(alertas[0].stockResultante).toBe(-1);
+    const r1 = agregarProductoAlCarrito([], PRODS[0]);
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
 
-    const conLibre = agregarMontoLibreAlCarrito(carrito, '800', 'Caramelos', 'free-1');
+    const r2 = agregarProductoAlCarrito(r1.carrito, PRODS[0]);
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect(calcularTotalCarrito(r2.carrito)).toBe(3000);
+
+    // Tercer alfajor debe bloquearse (stock es 2)
+    const r3 = agregarProductoAlCarrito(r2.carrito, PRODS[0]);
+    expect(r3.ok).toBe(false);
+
+    // Monto libre aparece primero en el carrito y se puede quitar individualmente
+    const conLibre = agregarMontoLibreAlCarrito(r2.carrito, '800', 'Caramelos', 'free-1');
     expect(conLibre.ok).toBe(true);
-    if (conLibre.ok) {
-      expect(calcularTotalCarrito(conLibre.carrito)).toBe(5300);
-    }
+    if (!conLibre.ok) return;
+    expect(conLibre.carrito[0].key).toBe('free-1');
+    expect(calcularTotalCarrito(conLibre.carrito)).toBe(3800);
+
+    const sinLibre = quitarItemCarrito(conLibre.carrito, 'free-1');
+    expect(sinLibre).toHaveLength(1);
+    expect(calcularTotalCarrito(sinLibre)).toBe(3000);
   });
 
   it('calcula vuelto y pago mixto correctamente', () => {
@@ -53,8 +74,21 @@ describe('ventas, carrito y cobro', () => {
     expect(mixMal.esValido).toBe(false);
   });
 
-  it('confirma venta descontando stock y al anular lo devuelve', () => {
-    const carrito = actualizarCantidadCarrito(agregarProductoAlCarrito([], PRODS[0]), 'p1', 1);
+  it('confirma venta descontando stock, rechaza confirmar sin stock y al anular devuelve stock', () => {
+    const r1 = agregarProductoAlCarrito([], PRODS[0]);
+    if (!r1.ok) return;
+    const carrito = actualizarCantidadCarrito(r1.carrito, 'p1', 1, PRODS);
+    expect(carrito[0].cantidad).toBe(2);
+
+    // Si alguien intenta forzar más cantidad en carrito, confirmarVenta también bloquea
+    const invalida = confirmarVenta({
+      carrito: [{ ...carrito[0], cantidad: 3 }],
+      productos: PRODS,
+      ventas: [],
+      metodoPago: 'efectivo',
+    });
+    expect(invalida.ok).toBe(false);
+
     const res = confirmarVenta({
       carrito,
       productos: PRODS,

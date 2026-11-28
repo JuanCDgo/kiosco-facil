@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
-  AlertTriangle,
   ArrowRight,
   Banknote,
   Check,
@@ -30,7 +29,7 @@ import {
   calcularTotalCarrito,
   calcularUnidadesCarrito,
   calcularVuelto,
-  detectarAlertasStockNegativo,
+  quitarItemCarrito,
   type ItemCarrito,
   type MetodoPago,
 } from '../domain/ventas';
@@ -132,12 +131,9 @@ export function CobrarView({
   }, [identidad.aliasOCbu]);
 
   const filtrados = useMemo(() => filtrarProductos(productos, busqueda), [productos, busqueda]);
+  const productosPorId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const totalCarrito = useMemo(() => calcularTotalCarrito(carrito), [carrito]);
   const unidadesCarrito = useMemo(() => calcularUnidadesCarrito(carrito), [carrito]);
-  const alertasStock = useMemo(
-    () => detectarAlertasStockNegativo(carrito, productos),
-    [carrito, productos]
-  );
 
   const vuelto = useMemo(
     () => (metodoPago === 'efectivo' ? calcularVuelto(totalCarrito, pagaCon) : 0),
@@ -150,18 +146,22 @@ export function CobrarView({
   );
 
   function sumarProducto(prod: Producto, desdeEscaner = false): void {
-    const enCarrito = carrito.find((i) => i.key === prod.id);
-    const proxCant = (enCarrito?.cantidad ?? 0) + 1;
-    const quedaNegativo = prod.stock !== null && proxCant > prod.stock;
-    setCarrito((prev) => agregarProductoAlCarrito(prev, prod));
-
+    const res = agregarProductoAlCarrito(carrito, prod);
+    if (!res.ok) {
+      mostrarAviso({ tipo: 'warn', texto: res.error });
+      return;
+    }
+    setCarrito(res.carrito);
     if (desdeEscaner) {
-      mostrarAviso({
-        tipo: quedaNegativo ? 'warn' : 'ok',
-        texto: quedaNegativo
-          ? `+1 ${prod.nombre} (sin stock disponible: queda en ${(prod.stock ?? 0) - proxCant})`
-          : `+1 ${prod.nombre}`,
-      });
+      mostrarAviso({ tipo: 'ok', texto: `+1 ${prod.nombre}` });
+    }
+  }
+
+  function quitarDelCarrito(key: string): void {
+    const siguiente = quitarItemCarrito(carrito, key);
+    setCarrito(siguiente);
+    if (siguiente.length === 0) {
+      setCobroAbierto(false);
     }
   }
 
@@ -389,33 +389,52 @@ export function CobrarView({
 
       {carrito.length > 0 ? (
         <div className="kf-cart-bar">
-          <div className="kf-cart-chips">
-            {carrito.map((item) => (
-              <div key={item.key} className="kf-cart-chip">
-                <span className="kf-chip-name">{item.nombre}</span>
-                <div className="kf-chip-stepper">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCarrito((prev) => actualizarCantidadCarrito(prev, item.key, -1))
-                    }
-                    aria-label={`Quitar uno de ${item.nombre}`}
-                  >
-                    <Minus size={14} />
-                  </button>
-                  <span className="tabular">{item.cantidad}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCarrito((prev) => actualizarCantidadCarrito(prev, item.key, 1))
-                    }
-                    aria-label={`Sumar uno de ${item.nombre}`}
-                  >
-                    <Plus size={14} />
-                  </button>
+          <div className="kf-cart-list" aria-label="Productos en el carrito">
+            {carrito.map((item) => {
+              const prod = item.productId ? productosPorId.get(item.productId) : null;
+              const enTope = prod !== null && prod !== undefined && prod.stock !== null && item.cantidad >= prod.stock;
+              return (
+                <div key={item.key} className="kf-cart-row">
+                  <div className="kf-cart-row-info">
+                    <span className="kf-cart-row-name">{item.nombre}</span>
+                    <span className="kf-cart-row-sub tabular">
+                      {formatArs(item.precioVenta * item.cantidad)}
+                    </span>
+                  </div>
+                  <div className="kf-chip-stepper">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCarrito((prev) => actualizarCantidadCarrito(prev, item.key, -1, productos))
+                      }
+                      aria-label={`Quitar uno de ${item.nombre}`}
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span className="tabular">{item.cantidad}</span>
+                    <button
+                      type="button"
+                      disabled={enTope}
+                      onClick={() =>
+                        setCarrito((prev) => actualizarCantidadCarrito(prev, item.key, 1, productos))
+                      }
+                      aria-label={`Sumar uno de ${item.nombre}`}
+                    >
+                      <Plus size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="kf-cart-remove"
+                      onClick={() => quitarDelCarrito(item.key)}
+                      aria-label={`Quitar ${item.nombre} del carrito`}
+                      title="Quitar"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="kf-cart-cta-row">
@@ -520,6 +539,28 @@ export function CobrarView({
           <div className="kf-checkout-total">
             <span>Total a cobrar ({unidadesCarrito})</span>
             <strong className="tabular">{formatArs(totalCarrito)}</strong>
+          </div>
+
+          <div className="kf-checkout-items">
+            {carrito.map((item) => (
+              <div key={item.key} className="kf-checkout-item">
+                <span className="kf-checkout-item-name">
+                  {item.cantidad}x {item.nombre}
+                </span>
+                <div className="kf-checkout-item-right">
+                  <strong className="tabular">{formatArs(item.precioVenta * item.cantidad)}</strong>
+                  <button
+                    type="button"
+                    className="kf-cart-remove"
+                    onClick={() => quitarDelCarrito(item.key)}
+                    aria-label={`Quitar ${item.nombre}`}
+                    title="Quitar"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="kf-segmented" role="group" aria-label="Medio de pago">
@@ -629,16 +670,6 @@ export function CobrarView({
                 Cargá tu Alias o CVU en la pestaña Negocio para mostrar el QR offline al cobrar.
               </p>
             )
-          ) : null}
-
-          {alertasStock.length > 0 ? (
-            <div className="kf-alert-warn" role="alert">
-              <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>
-                Stock negativo al confirmar:{' '}
-                {alertasStock.map((a) => `${a.nombre} (${a.stockResultante})`).join(', ')}.
-              </span>
-            </div>
           ) : null}
 
           {errorCobro ? <p className="kf-alert-error">{errorCobro}</p> : null}

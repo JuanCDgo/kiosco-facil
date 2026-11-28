@@ -53,43 +53,77 @@ export interface AlertaStockNegativo {
 
 export const CANTIDAD_MAXIMA_ITEM = 999;
 
+export type ResultadoCarrito =
+  | { ok: true; carrito: ItemCarrito[] }
+  | { ok: false; error: string };
+
 export function agregarProductoAlCarrito(
   carrito: readonly ItemCarrito[],
   producto: Producto
-): ItemCarrito[] {
+): ResultadoCarrito {
+  if (producto.stock !== null && producto.stock <= 0) {
+    return {
+      ok: false,
+      error: `"${producto.nombre}" está sin stock. Actualizalo en Productos para venderlo.`,
+    };
+  }
+
   const idx = carrito.findIndex((item) => item.key === producto.id);
   if (idx >= 0) {
     const actual = carrito[idx];
-    if (actual.cantidad >= CANTIDAD_MAXIMA_ITEM) return [...carrito];
-    return carrito.map((item, i) =>
-      i === idx ? { ...item, cantidad: item.cantidad + 1 } : item
-    );
+    if (producto.stock !== null && actual.cantidad >= producto.stock) {
+      return {
+        ok: false,
+        error: `Stock máximo alcanzado para "${producto.nombre}" (${producto.stock}).`,
+      };
+    }
+    if (actual.cantidad >= CANTIDAD_MAXIMA_ITEM) {
+      return { ok: true, carrito: [...carrito] };
+    }
+    const actualizado: ItemCarrito = { ...actual, cantidad: actual.cantidad + 1 };
+    const resto = carrito.filter((_, i) => i !== idx);
+    return { ok: true, carrito: [actualizado, ...resto] };
   }
-  return [
-    ...carrito,
-    {
-      key: producto.id,
-      productId: producto.id,
-      nombre: producto.nombre,
-      precioVenta: producto.precioVenta,
-      precioCosto: producto.precioCosto,
-      cantidad: 1,
-    },
-  ];
+
+  const nuevo: ItemCarrito = {
+    key: producto.id,
+    productId: producto.id,
+    nombre: producto.nombre,
+    precioVenta: producto.precioVenta,
+    precioCosto: producto.precioCosto,
+    cantidad: 1,
+  };
+  return { ok: true, carrito: [nuevo, ...carrito] };
 }
 
 export function actualizarCantidadCarrito(
   carrito: readonly ItemCarrito[],
   key: string,
-  delta: number
+  delta: number,
+  productos?: readonly Producto[]
 ): ItemCarrito[] {
+  const byId = productos ? new Map(productos.map((p) => [p.id, p])) : null;
   return carrito
     .map((item) => {
       if (item.key !== key) return item;
-      const next = Math.min(CANTIDAD_MAXIMA_ITEM, item.cantidad + delta);
+      let tope = CANTIDAD_MAXIMA_ITEM;
+      if (delta > 0 && byId && item.productId) {
+        const prod = byId.get(item.productId);
+        if (prod && prod.stock !== null) {
+          tope = Math.max(0, prod.stock);
+        }
+      }
+      const next = Math.min(tope, item.cantidad + delta);
       return { ...item, cantidad: next };
     })
     .filter((item) => item.cantidad > 0);
+}
+
+export function quitarItemCarrito(
+  carrito: readonly ItemCarrito[],
+  key: string
+): ItemCarrito[] {
+  return carrito.filter((item) => item.key !== key);
 }
 
 export function agregarMontoLibreAlCarrito(
@@ -112,7 +146,6 @@ export function agregarMontoLibreAlCarrito(
   return {
     ok: true,
     carrito: [
-      ...carrito,
       {
         key,
         productId: null,
@@ -121,6 +154,7 @@ export function agregarMontoLibreAlCarrito(
         precioCosto: null,
         cantidad: 1,
       },
+      ...carrito,
     ],
   };
 }
@@ -191,6 +225,14 @@ export function confirmarVenta(params: {
   const { carrito, productos, ventas, metodoPago } = params;
   if (carrito.length === 0) {
     return { ok: false, error: 'El carrito está vacío.' };
+  }
+
+  const sinStock = detectarAlertasStockNegativo(carrito, productos);
+  if (sinStock.length > 0) {
+    return {
+      ok: false,
+      error: `Sin stock suficiente para: ${sinStock.map((s) => `${s.nombre} (disp. ${s.stockActual})`).join(', ')}.`,
+    };
   }
 
   const total = calcularTotalCarrito(carrito);
