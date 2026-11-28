@@ -1,5 +1,5 @@
-const CACHE_NAME = 'kiosco-facil-v2-cache-3';
-const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = 'kiosco-facil-v2-cache-4';
+const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
