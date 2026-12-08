@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Check, Download, KeyRound, Share2 } from 'lucide-react';
-import { construirUrlWhatsapp } from '../domain/caja';
-import { generarMensajePedidoActivacion } from '../domain/licencia';
+import {
+  construirUrlWhatsappActivacion,
+  WHATSAPP_SOPORTE_DISPLAY,
+} from '../domain/licencia';
 import { nombreArchivoRespaldo, serializarRespaldo, type EstadoKiosco } from '../domain/respaldo';
 
 interface LicenciaVencidaViewProps {
@@ -31,8 +33,7 @@ export function LicenciaVencidaView({
   }
 
   function handlePedirWhatsapp(): void {
-    const msg = generarMensajePedidoActivacion(nombre);
-    window.open(construirUrlWhatsapp(msg), '_blank', 'noopener,noreferrer');
+    window.open(construirUrlWhatsappActivacion(nombre), '_blank', 'noopener,noreferrer');
   }
 
   function handleExportarRespaldo(): void {
@@ -56,11 +57,11 @@ export function LicenciaVencidaView({
     <section className="kf-view" aria-label="Activación de licencia">
       <div className="kf-card">
         <h2 className="kf-section-title">
-          <KeyRound size={18} /> Fin de prueba gratuita (15 días)
+          <KeyRound size={18} /> Período de prueba finalizado
         </h2>
         <p className="kf-muted" style={{ margin: 0 }}>
-          Tus productos, ventas y caja están guardados en este celular. Para seguir usando
-          KioscoFácil sin límites, ingresá tu código de activación.
+          El período de prueba gratuita finalizó. Tus productos, ventas y caja siguen guardados en
+          este dispositivo. Para activar KioscoFácil, escribinos por WhatsApp ({WHATSAPP_SOPORTE_DISPLAY}) o ingresá tu código de activación.
         </p>
 
         <form className="kf-form" onSubmit={handleSubmit}>
@@ -111,7 +112,7 @@ export function LicenciaVencidaView({
           onClick={handlePedirWhatsapp}
         >
           <Share2 size={17} />
-          <span>Pedir código por WhatsApp</span>
+          <span>Contactar por WhatsApp ({WHATSAPP_SOPORTE_DISPLAY})</span>
         </button>
 
         <button

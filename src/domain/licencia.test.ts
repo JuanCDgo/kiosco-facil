@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   activarLicenciaConCodigo,
+  construirUrlWhatsappActivacion,
   crearLicenciaInicial,
+  estaVencidaPorFechaLimite,
   evaluarAccesoLicencia,
+  FECHA_LIMITE_DEMO_ISO,
   generarCodigoActivacion,
   generarMensajePedidoActivacion,
   verificarCodigoActivacion,
+  WHATSAPP_SOPORTE,
 } from './licencia';
 
 describe('licencia: prueba 15 días y activación offline', () => {
@@ -61,5 +65,30 @@ describe('licencia: prueba 15 días y activación offline', () => {
     const msg = generarMensajePedidoActivacion('Kiosco Don Luis');
     expect(msg).toContain('Kiosco Don Luis');
     expect(/\p{Extended_Pictographic}/u.test(msg)).toBe(false);
+  });
+
+  it('vence el período de prueba automáticamente después del 31/12/2026 incluso si se abre por primera vez', () => {
+    expect(FECHA_LIMITE_DEMO_ISO).toBe('2026-12-31');
+
+    const licUltimoDia = crearLicenciaInicial('2026-12-31');
+    expect(estaVencidaPorFechaLimite('2026-12-31')).toBe(false);
+    expect(evaluarAccesoLicencia(licUltimoDia, 'Mi Kiosco', '2026-12-31')).toEqual({
+      estado: 'prueba',
+      diasRestantes: 1,
+      diasTranscurridos: 0,
+      mostrarAviso: true,
+    });
+
+    const licPostVencimiento = crearLicenciaInicial('2027-01-01');
+    expect(estaVencidaPorFechaLimite('2027-01-01')).toBe(true);
+    expect(evaluarAccesoLicencia(licPostVencimiento, 'Mi Kiosco', '2027-01-01')).toEqual({
+      estado: 'vencida',
+      diasTranscurridos: 0,
+    });
+
+    expect(estaVencidaPorFechaLimite('fecha-invalida')).toBe(true);
+
+    const waUrl = construirUrlWhatsappActivacion('Kiosco Don Luis');
+    expect(waUrl).toContain(`https://wa.me/${WHATSAPP_SOPORTE}?text=`);
   });
 });

@@ -2,6 +2,9 @@ import { obtenerHoyArgentinaISO } from './dinero';
 
 export const DIAS_PRUEBA = 15;
 export const DIAS_AVISO_PRUEBA = 3;
+export const FECHA_LIMITE_DEMO_ISO = '2026-12-31';
+export const WHATSAPP_SOPORTE = '5493573495333';
+export const WHATSAPP_SOPORTE_DISPLAY = '3573 49-5333';
 export const TRIAL_STORAGE_KEY = 'kiosco_facil_v2_trial_start';
 
 export interface LicenciaEstado {
@@ -128,10 +131,20 @@ export function sanitizarLicencia(
   };
 }
 
+export function estaVencidaPorFechaLimite(
+  hoyISO: string = obtenerHoyArgentinaISO(),
+  fechaLimiteISO: string = FECHA_LIMITE_DEMO_ISO
+): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaLimiteISO)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hoyISO)) return true;
+  return hoyISO > fechaLimiteISO;
+}
+
 export function evaluarAccesoLicencia(
   licencia: LicenciaEstado,
   nombreNegocioActual: string,
-  hoyISO: string = obtenerHoyArgentinaISO()
+  hoyISO: string = obtenerHoyArgentinaISO(),
+  fechaLimiteISO: string = FECHA_LIMITE_DEMO_ISO
 ): EstadoAccesoLicencia {
   const nombreParaValidar = licencia.nombreLicencia || nombreNegocioActual;
   if (
@@ -146,7 +159,18 @@ export function evaluarAccesoLicencia(
   }
 
   const diasTranscurridos = calcularDiasEntreISO(licencia.inicioPruebaISO, hoyISO);
-  const diasRestantes = Math.max(0, DIAS_PRUEBA - diasTranscurridos);
+  if (estaVencidaPorFechaLimite(hoyISO, fechaLimiteISO)) {
+    return {
+      estado: 'vencida',
+      diasTranscurridos,
+    };
+  }
+
+  const diasRestantesPrueba = Math.max(0, DIAS_PRUEBA - diasTranscurridos);
+  const diasHastaLimite = /^\d{4}-\d{2}-\d{2}$/.test(fechaLimiteISO)
+    ? calcularDiasEntreISO(hoyISO, fechaLimiteISO) + 1
+    : diasRestantesPrueba;
+  const diasRestantes = Math.min(diasRestantesPrueba, diasHastaLimite);
 
   if (diasRestantes <= 0) {
     return {
@@ -205,4 +229,9 @@ export function generarMensajePedidoActivacion(nombreNegocio: string): string {
     'Hola! Quiero activar mi licencia de KioscoFacil.',
     `Nombre de mi negocio: ${negocio}`,
   ].join('\n');
+}
+
+export function construirUrlWhatsappActivacion(nombreNegocio: string): string {
+  const msg = generarMensajePedidoActivacion(nombreNegocio);
+  return `https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent(msg)}`;
 }
