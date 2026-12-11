@@ -2,7 +2,7 @@ import { obtenerHoyArgentinaISO } from './dinero';
 
 export const DIAS_PRUEBA = 15;
 export const DIAS_AVISO_PRUEBA = 3;
-export const FECHA_LIMITE_DEMO_ISO = '2026-12-31';
+export const FECHA_LIMITE_DEMO_ISO = '2026-12-20';
 export const WHATSAPP_SOPORTE = '5493573495333';
 export const WHATSAPP_SOPORTE_DISPLAY = '3573 49-5333';
 export const TRIAL_STORAGE_KEY = 'kiosco_facil_v2_trial_start';

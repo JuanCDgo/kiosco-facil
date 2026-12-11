@@ -67,21 +67,21 @@ describe('licencia: prueba 15 días y activación offline', () => {
     expect(/\p{Extended_Pictographic}/u.test(msg)).toBe(false);
   });
 
-  it('vence el período de prueba automáticamente después del 31/12/2026 incluso si se abre por primera vez', () => {
-    expect(FECHA_LIMITE_DEMO_ISO).toBe('2026-12-31');
+  it('vence el período de prueba automáticamente después del 20/12/2026 incluso si se abre por primera vez', () => {
+    expect(FECHA_LIMITE_DEMO_ISO).toBe('2026-12-20');
 
-    const licUltimoDia = crearLicenciaInicial('2026-12-31');
-    expect(estaVencidaPorFechaLimite('2026-12-31')).toBe(false);
-    expect(evaluarAccesoLicencia(licUltimoDia, 'Mi Kiosco', '2026-12-31')).toEqual({
+    const licUltimoDia = crearLicenciaInicial('2026-12-20');
+    expect(estaVencidaPorFechaLimite('2026-12-20')).toBe(false);
+    expect(evaluarAccesoLicencia(licUltimoDia, 'Mi Kiosco', '2026-12-20')).toEqual({
       estado: 'prueba',
       diasRestantes: 1,
       diasTranscurridos: 0,
       mostrarAviso: true,
     });
 
-    const licPostVencimiento = crearLicenciaInicial('2027-01-01');
-    expect(estaVencidaPorFechaLimite('2027-01-01')).toBe(true);
-    expect(evaluarAccesoLicencia(licPostVencimiento, 'Mi Kiosco', '2027-01-01')).toEqual({
+    const licPostVencimiento = crearLicenciaInicial('2026-12-21');
+    expect(estaVencidaPorFechaLimite('2026-12-21')).toBe(true);
+    expect(evaluarAccesoLicencia(licPostVencimiento, 'Mi Kiosco', '2026-12-21')).toEqual({
       estado: 'vencida',
       diasTranscurridos: 0,
     });
